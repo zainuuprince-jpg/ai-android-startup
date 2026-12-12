@@ -1,0 +1,462 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Security Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'zainuuprince@gmail.com';
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'phone', 'role', 'activeStoreId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'phone', 'role', 'activeStoreId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isBoundedString(data.email, 3, 200)
+        && isBoundedString(data.displayName, 1, 100)
+        && isBoundedString(data.phone, 0, 30)
+        && data.role in ['owner', 'manager']
+        && isBoundedString(data.activeStoreId, 0, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBusiness(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'country', 'currency', 'defaultCourier', 'autoRiskThreshold', 'smsProviderStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'country', 'currency', 'defaultCourier', 'autoRiskThreshold', 'smsProviderStatus', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 2, 120)
+        && isBoundedString(data.country, 2, 60)
+        && data.currency in ['PKR', 'USD', 'AED']
+        && isBoundedString(data.defaultCourier, 2, 50)
+        && data.autoRiskThreshold is number
+        && data.autoRiskThreshold >= 0 && data.autoRiskThreshold <= 100
+        && data.smsProviderStatus in ['unconfigured', 'configured']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStore(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'city', 'domain', 'defaultCourier', 'codFeePkr', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'city', 'domain', 'defaultCourier', 'codFeePkr', 'isActive', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 2, 100)
+        && isBoundedString(data.city, 2, 80)
+        && isBoundedString(data.domain, 0, 160)
+        && isBoundedString(data.defaultCourier, 2, 50)
+        && data.codFeePkr is number
+        && data.codFeePkr >= 0 && data.codFeePkr <= 100000
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'phone', 'city', 'totalOrders', 'confirmedOrders', 'cancelledOrders', 'deliveredOrders', 'returnedOrders', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'phone', 'city', 'totalOrders', 'confirmedOrders', 'cancelledOrders', 'deliveredOrders', 'returnedOrders', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 1, 100)
+        && isBoundedString(data.phone, 6, 25)
+        && isBoundedString(data.city, 2, 80)
+        && data.totalOrders is number && data.totalOrders >= 0
+        && data.confirmedOrders is number && data.confirmedOrders >= 0
+        && data.cancelledOrders is number && data.cancelledOrders >= 0
+        && data.deliveredOrders is number && data.deliveredOrders >= 0
+        && data.returnedOrders is number && data.returnedOrders >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'ownerId', 'storeId', 'storeName', 'orderNumber', 'customerName', 'phone', 'address', 'city',
+          'productName', 'quantity', 'orderValuePkr', 'paymentMethod', 'verificationStatus', 'deliveryStatus',
+          'courier', 'trackingNumber', 'deliveryAttempts', 'returnReason', 'riskScore', 'riskLevel',
+          'riskConfidence', 'riskFactors', 'recommendedAction', 'riskSource', 'verificationTokenId',
+          'verificationCode', 'orderDate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'storeId', 'storeName', 'orderNumber', 'customerName', 'phone', 'address', 'city',
+          'productName', 'quantity', 'orderValuePkr', 'paymentMethod', 'verificationStatus', 'deliveryStatus',
+          'courier', 'trackingNumber', 'deliveryAttempts', 'returnReason', 'riskScore', 'riskLevel',
+          'riskConfidence', 'riskFactors', 'recommendedAction', 'riskSource', 'verificationTokenId',
+          'verificationCode', 'orderDate', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.storeId)
+        && isBoundedString(data.storeName, 1, 100)
+        && isBoundedString(data.orderNumber, 3, 40)
+        && isBoundedString(data.customerName, 2, 100)
+        && isBoundedString(data.phone, 6, 25)
+        && isBoundedString(data.address, 3, 280)
+        && isBoundedString(data.city, 2, 80)
+        && isBoundedString(data.productName, 2, 160)
+        && data.quantity is number && data.quantity >= 1 && data.quantity <= 10000
+        && data.orderValuePkr is number && data.orderValuePkr >= 0 && data.orderValuePkr <= 50000000
+        && data.paymentMethod in ['COD', 'Prepaid']
+        && data.verificationStatus in ['pending', 'link_sent', 'confirmed', 'cancelled', 'manual_review']
+        && data.deliveryStatus in ['awaiting_dispatch', 'dispatched', 'out_for_delivery', 'delivered', 'failed_attempt', 'returned']
+        && isBoundedString(data.courier, 0, 50)
+        && isBoundedString(data.trackingNumber, 0, 64)
+        && data.deliveryAttempts is number && data.deliveryAttempts >= 0 && data.deliveryAttempts <= 20
+        && isBoundedString(data.returnReason, 0, 200)
+        && data.riskScore is number && data.riskScore >= 0 && data.riskScore <= 100
+        && data.riskLevel in ['low', 'medium', 'high']
+        && data.riskConfidence is number && data.riskConfidence >= 0 && data.riskConfidence <= 100
+        && isBoundedStringList(data.riskFactors, 10)
+        && isBoundedString(data.recommendedAction, 0, 240)
+        && data.riskSource in ['rules', 'gemini_ai']
+        && isBoundedString(data.verificationTokenId, 0, 128)
+        && isBoundedString(data.verificationCode, 0, 12)
+        && isBoundedString(data.orderDate, 4, 30)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVerificationToken(data) {
+      return data.keys().hasAll([
+          'ownerId', 'orderId', 'orderNumber', 'storeName', 'productSummary', 'orderValuePkr',
+          'city', 'maskedPhone', 'otpHash', 'status', 'customerNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'orderId', 'orderNumber', 'storeName', 'productSummary', 'orderValuePkr',
+          'city', 'maskedPhone', 'otpHash', 'status', 'customerNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.orderId)
+        && isBoundedString(data.orderNumber, 3, 40)
+        && isBoundedString(data.storeName, 1, 100)
+        && isBoundedString(data.productSummary, 2, 180)
+        && data.orderValuePkr is number && data.orderValuePkr >= 0
+        && isBoundedString(data.city, 2, 80)
+        && isBoundedString(data.maskedPhone, 4, 30)
+        && isBoundedString(data.otpHash, 16, 128)
+        && data.status in ['pending', 'confirmed', 'cancelled']
+        && isBoundedString(data.customerNote, 0, 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['ownerId', 'type', 'title', 'message', 'orderId', 'isRead', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'type', 'title', 'message', 'orderId', 'isRead', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.type in ['high_risk', 'verification_pending', 'order_confirmed', 'delivery_update', 'subscription']
+        && isBoundedString(data.title, 2, 120)
+        && isBoundedString(data.message, 2, 300)
+        && isBoundedString(data.orderId, 0, 128)
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll([
+          'ownerId', 'planId', 'planName', 'pricePkr', 'monthlyOrderLimit', 'ordersUsedThisMonth',
+          'storeLimit', 'aiRiskEnabled', 'aiAssistantEnabled', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'planId', 'planName', 'pricePkr', 'monthlyOrderLimit', 'ordersUsedThisMonth',
+          'storeLimit', 'aiRiskEnabled', 'aiAssistantEnabled', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.planId in ['free', 'starter', 'professional', 'business']
+        && isBoundedString(data.planName, 2, 60)
+        && data.pricePkr is number && data.pricePkr >= 0 && data.pricePkr <= 1000000
+        && data.monthlyOrderLimit is number && data.monthlyOrderLimit >= 1
+        && data.ordersUsedThisMonth is number && data.ordersUsedThisMonth >= 0
+        && data.storeLimit is number && data.storeLimit >= 1
+        && data.aiRiskEnabled is bool
+        && data.aiAssistantEnabled is bool
+        && data.status in ['active', 'trial', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentTransaction(data) {
+      return data.keys().hasAll(['ownerId', 'planId', 'planName', 'amountPkr', 'paymentMethod', 'mode', 'referenceCode', 'status', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'planId', 'planName', 'amountPkr', 'paymentMethod', 'mode', 'referenceCode', 'status', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.planId in ['free', 'starter', 'professional', 'business']
+        && isBoundedString(data.planName, 2, 60)
+        && data.amountPkr is number && data.amountPkr >= 0
+        && isBoundedString(data.paymentMethod, 2, 60)
+        && data.mode in ['sandbox_demo', 'live']
+        && isBoundedString(data.referenceCode, 4, 64)
+        && data.status in ['recorded', 'paid', 'failed']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['ownerId', 'actorEmail', 'action', 'entityType', 'entityId', 'details', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'actorEmail', 'action', 'entityType', 'entityId', 'details', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.actorEmail, 3, 200)
+        && isBoundedString(data.action, 2, 80)
+        && isBoundedString(data.entityType, 2, 50)
+        && isBoundedString(data.entityId, 0, 128)
+        && isBoundedString(data.details, 1, 300)
+        && data.createdAt is timestamp;
+    }
+
+    // Users Collection (PII isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'activeStoreId', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Businesses Collection
+    match /businesses/{businessId} {
+      allow get: if isValidId(businessId) && ((resource != null && isOwner(existing().ownerId)) || isOwner(businessId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(businessId)
+        && isValidBusiness(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(businessId)
+        && (isOwner(existing().ownerId) || isAdmin())
+        && isValidBusiness(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'country', 'currency', 'defaultCourier', 'autoRiskThreshold', 'smsProviderStatus', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(businessId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Stores Collection
+    match /stores/{storeId} {
+      allow get: if isValidId(storeId) && ((resource != null && isOwner(existing().ownerId)) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(storeId)
+        && isValidStore(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(storeId)
+        && (isOwner(existing().ownerId) || isAdmin())
+        && isValidStore(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'domain', 'defaultCourier', 'codFeePkr', 'isActive', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(storeId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Customers Collection (PII strictly owner-only)
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && ((resource != null && isOwner(existing().ownerId)) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(customerId)
+        && (isOwner(existing().ownerId) || isAdmin())
+        && isValidCustomer(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'totalOrders', 'confirmedOrders', 'cancelledOrders', 'deliveredOrders', 'returnedOrders', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(customerId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Orders Collection (PII strictly owner-only, Action-based updates)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && ((resource != null && isOwner(existing().ownerId)) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && exists(/databases/$(database)/documents/stores/$(incoming().storeId))
+        && get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(orderId)
+        && (isOwner(existing().ownerId) || isAdmin())
+        && isValidOrder(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          // Action 1: Edit Order Details (must preserve owned store)
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'phone', 'address', 'city', 'productName', 'quantity', 'orderValuePkr', 'paymentMethod', 'storeId', 'storeName', 'updatedAt'])
+            && exists(/databases/$(database)/documents/stores/$(incoming().storeId))
+            && get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.ownerId == request.auth.uid
+          )
+          // Action 2: Update Risk Assessment
+          || incoming().diff(existing()).affectedKeys().hasOnly(['riskScore', 'riskLevel', 'riskConfidence', 'riskFactors', 'recommendedAction', 'riskSource', 'verificationStatus', 'updatedAt'])
+          // Action 3: Verification Workflow
+          || incoming().diff(existing()).affectedKeys().hasOnly(['verificationStatus', 'verificationTokenId', 'verificationCode', 'updatedAt'])
+          // Action 4: Delivery & Return Tracking
+          || incoming().diff(existing()).affectedKeys().hasOnly(['deliveryStatus', 'courier', 'trackingNumber', 'deliveryAttempts', 'returnReason', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(orderId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Verification Tokens (Non-PII confirmation link doc, hashed OTP)
+    match /verification_tokens/{tokenId} {
+      allow get: if isValidId(tokenId);
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(tokenId)
+        && isValidVerificationToken(incoming())
+        && incoming().ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/orders/$(incoming().orderId))
+        && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(tokenId)
+        && isValidVerificationToken(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().orderId == existing().orderId
+        && incoming().otpHash == existing().otpHash
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Merchant owner can update while pending
+          (isVerifiedUser() && isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'customerNote', 'updatedAt']))
+          // Customer holding exact token can confirm or cancel ONCE from pending (terminal lock)
+          || (
+            existing().status == 'pending'
+            && incoming().status in ['confirmed', 'cancelled']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'customerNote', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(tokenId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Notifications Collection
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && ((resource != null && isOwner(existing().ownerId)) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(notificationId)
+        && (isOwner(existing().ownerId) || isAdmin())
+        && isValidNotification(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isVerifiedUser() && isValidId(notificationId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Subscriptions Collection (keyed by owner UID)
+    match /subscriptions/{subscriptionId} {
+      allow get: if isValidId(subscriptionId) && (isOwner(subscriptionId) || (resource != null && isOwner(existing().ownerId)) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(subscriptionId)
+        && isOwner(subscriptionId)
+        && isValidSubscription(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(subscriptionId)
+        && (isOwner(existing().ownerId) || isAdmin())
+        && isValidSubscription(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || incoming().diff(existing()).affectedKeys().hasOnly(['ordersUsedThisMonth', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['planId', 'planName', 'pricePkr', 'monthlyOrderLimit', 'storeLimit', 'aiRiskEnabled', 'aiAssistantEnabled', 'status', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // Payment Transactions Collection (Append-only)
+    match /payment_transactions/{transactionId} {
+      allow get: if isValidId(transactionId) && ((resource != null && isOwner(existing().ownerId)) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(transactionId)
+        && isValidPaymentTransaction(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Activity Logs Collection (Append-only Audit Trail)
+    match /activity_logs/{logId} {
+      allow get: if isValidId(logId) && ((resource != null && isOwner(existing().ownerId)) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidActivityLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

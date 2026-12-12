@@ -1,0 +1,6 @@
+{
+  "name": "OrderSure",
+  "description": "AI-powered COD order verification, risk scoring, and return prevention platform for e-commerce businesses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,252 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated merchant user profile and workspace preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "role": { "type": "string", "enum": ["owner", "manager"] },
+        "activeStoreId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "Business": {
+      "title": "Business",
+      "description": "Merchant business entity isolated per tenant.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "country": { "type": "string", "maxLength": 60 },
+        "currency": { "type": "string", "enum": ["PKR", "USD", "AED"] },
+        "defaultCourier": { "type": "string", "maxLength": 50 },
+        "autoRiskThreshold": { "type": "number" },
+        "smsProviderStatus": { "type": "string", "enum": ["unconfigured", "configured"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "country", "currency", "defaultCourier", "autoRiskThreshold", "smsProviderStatus", "createdAt", "updatedAt"]
+    },
+    "Store": {
+      "title": "Store",
+      "description": "Individual e-commerce storefront belonging to a business.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "domain": { "type": "string", "maxLength": 160 },
+        "defaultCourier": { "type": "string", "maxLength": 50 },
+        "codFeePkr": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "city", "defaultCourier", "codFeePkr", "isActive", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Tenant-scoped customer history used for COD reliability signals.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 25 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "totalOrders": { "type": "number" },
+        "confirmedOrders": { "type": "number" },
+        "cancelledOrders": { "type": "number" },
+        "deliveredOrders": { "type": "number" },
+        "returnedOrders": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "phone", "city", "totalOrders", "confirmedOrders", "cancelledOrders", "deliveredOrders", "returnedOrders", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Cash on Delivery or prepaid e-commerce order with risk and delivery lifecycle.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "orderNumber": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 25 },
+        "address": { "type": "string", "minLength": 3, "maxLength": 280 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "productName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "quantity": { "type": "number" },
+        "orderValuePkr": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["COD", "Prepaid"] },
+        "verificationStatus": { "type": "string", "enum": ["pending", "link_sent", "confirmed", "cancelled", "manual_review"] },
+        "deliveryStatus": { "type": "string", "enum": ["awaiting_dispatch", "dispatched", "out_for_delivery", "delivered", "failed_attempt", "returned"] },
+        "courier": { "type": "string", "maxLength": 50 },
+        "trackingNumber": { "type": "string", "maxLength": 64 },
+        "deliveryAttempts": { "type": "number" },
+        "returnReason": { "type": "string", "maxLength": 200 },
+        "riskScore": { "type": "number" },
+        "riskLevel": { "type": "string", "enum": ["low", "medium", "high"] },
+        "riskConfidence": { "type": "number" },
+        "riskFactors": { "type": "array" },
+        "recommendedAction": { "type": "string", "maxLength": 240 },
+        "riskSource": { "type": "string", "enum": ["rules", "gemini_ai"] },
+        "verificationTokenId": { "type": "string", "maxLength": 128 },
+        "verificationCode": { "type": "string", "maxLength": 12 },
+        "orderDate": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "storeId", "storeName", "orderNumber", "customerName", "phone", "address", "city",
+        "productName", "quantity", "orderValuePkr", "paymentMethod", "verificationStatus", "deliveryStatus",
+        "courier", "trackingNumber", "deliveryAttempts", "returnReason", "riskScore", "riskLevel",
+        "riskConfidence", "riskFactors", "recommendedAction", "riskSource", "verificationTokenId",
+        "verificationCode", "orderDate", "createdAt", "updatedAt"
+      ]
+    },
+    "VerificationToken": {
+      "title": "VerificationToken",
+      "description": "Publicly resolvable non-PII confirmation link token for customer COD verification.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "storeName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "productSummary": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "orderValuePkr": { "type": "number" },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "maskedPhone": { "type": "string", "minLength": 4, "maxLength": 30 },
+        "otpHash": { "type": "string", "minLength": 16, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "cancelled"] },
+        "customerNote": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "orderId", "orderNumber", "storeName", "productSummary", "orderValuePkr",
+        "city", "maskedPhone", "otpHash", "status", "customerNote", "createdAt", "updatedAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Tenant-scoped alert notification.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["high_risk", "verification_pending", "order_confirmed", "delivery_update", "subscription"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "type", "title", "message", "orderId", "isRead", "createdAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Tenant subscription state and monthly order quota tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planId": { "type": "string", "enum": ["free", "starter", "professional", "business"] },
+        "planName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "pricePkr": { "type": "number" },
+        "monthlyOrderLimit": { "type": "number" },
+        "ordersUsedThisMonth": { "type": "number" },
+        "storeLimit": { "type": "number" },
+        "aiRiskEnabled": { "type": "boolean" },
+        "aiAssistantEnabled": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "trial", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "planId", "planName", "pricePkr", "monthlyOrderLimit", "ordersUsedThisMonth",
+        "storeLimit", "aiRiskEnabled", "aiAssistantEnabled", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "PaymentTransaction": {
+      "title": "PaymentTransaction",
+      "description": "Subscription billing transaction record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planId": { "type": "string", "enum": ["free", "starter", "professional", "business"] },
+        "planName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "amountPkr": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 60 },
+        "mode": { "type": "string", "enum": ["sandbox_demo", "live"] },
+        "referenceCode": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["recorded", "paid", "failed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "planId", "planName", "amountPkr", "paymentMethod", "mode", "referenceCode", "status", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable security and operational audit trail.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "entityType": { "type": "string", "minLength": 2, "maxLength": 50 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "actorEmail", "action", "entityType", "entityId", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Merchant profile keyed by Firebase Auth UID."
+    },
+    "/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/Business" },
+      "description": "Merchant business workspace owned by ownerId."
+    },
+    "/stores/{storeId}": {
+      "schema": { "$ref": "#/entities/Store" },
+      "description": "Merchant e-commerce stores."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Tenant-isolated customer order history."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Tenant-isolated COD and prepaid orders."
+    },
+    "/verification_tokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/VerificationToken" },
+      "description": "Non-PII verification links for customer order confirmation."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Merchant operational notifications."
+    },
+    "/subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/Subscription" },
+      "description": "Tenant subscription state keyed by owner UID."
+    },
+    "/payment_transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/PaymentTransaction" },
+      "description": "Subscription billing transaction log."
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Immutable operational audit logs."
+    }
+  }
+}
